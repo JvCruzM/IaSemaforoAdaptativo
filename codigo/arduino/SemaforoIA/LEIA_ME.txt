@@ -1,0 +1,68 @@
+SEMAFORO IA V7 — VERDE CONTINUO COM LIMITE
+
+Abra SemaforoIA.ino na IDE do Arduino e carregue na placa.
+Pinos, sensores e botao foram mantidos.
+O config.json continua com intervalo_envio_s = 1.0, baudrate = 9600 e
+limiar_confianca = 0.65. Nao e necessario treinar o modelo novamente.
+
+COMPORTAMENTO
+- Verde minimo: 5 a 9 s pelo potenciometro, mais 2,5 s se o sensor detectar
+  veiculo. Esse valor e medido e fixado no inicio do atendimento.
+- Apos o minimo, a prioridade recente para a via atual mantem o mesmo verde,
+  ate o limite de 14 s TOTAIS desde que ele acendeu.
+- O antigo acrescimo fixo de 2 s da IA foi substituido por essa extensao.
+- Mensagens novas nunca reiniciam o relogio do verde.
+- Apos o minimo, E, prioridade para a outra via, expiracao da mensagem
+  (mais de 3 s sem comando valido) ou pedido de pedestre iniciam o amarelo.
+- Amarelo dura 2 s e vermelho geral dura 0,8 s. Uma nova prioridade nao
+  cancela essas transicoes nem faz a mesma via voltar imediatamente ao verde.
+- As vias alternam: A, B, A, B. A IA pode escolher a primeira via e
+  prolongar seu verde, mas nao furar a vez reservada para a outra.
+- Pedestre espera o minimo do verde e as transicoes; travessia dura 5 s.
+  A proxima via continua reservada durante a travessia:
+  A -> amarelo -> vermelho geral -> pedestre -> vermelho geral -> B.
+- Um novo pedido apos a travessia aguarda pelo menos um verde de carros.
+  Cliques durante a propria travessia sao ignorados, como na versao anterior.
+- Mantido o teste inicial de LEDs de aproximadamente 4,8 s.
+
+TESTE NA MAQUETE (APOS O TESTE INICIAL DOS LEDS)
+1. Envie A continuamente a cada 1 s: A pode durar 14 s, mas depois deve
+   atender B. Repita com B. Nao deve haver amarelo seguido de verde da mesma via.
+2. Com E ou sem Python, confirme a alternancia com duracao minima.
+3. Durante uma extensao, pare os envios: depois da validade de 3 s,
+   deve iniciar o amarelo e continuar a transicao para a outra via.
+4. Pressione o botao antes do minimo: a travessia deve aguardar o minimo,
+   amarelo e vermelho geral. Durante a extensao, deve iniciar amarelo.
+5. Durante a travessia apos A, envie A repetidamente: o proximo verde de
+   carros deve continuar sendo B. Repita o caso inverso.
+6. Pressione novamente apos a travessia: deve passar um verde de carros
+   antes de uma nova travessia, sem perder o pedido pendente.
+7. Confirme que verdes de carros nao coincidem entre si ou com pedestre.
+
+Para testar com Python: feche o Monitor Serial e execute na pasta codigo,
+com o ambiente virtual ativado:
+python executar_ia.py --porta COM3
+
+A simulacao local usa corpos de funcoes do sketch e entradas/saidas simuladas:
+node verificacao/verificar_politica_arduino.cjs
+Ela nao substitui a compilacao C++ na IDE nem a verificacao na placa.
+Copia da V6: verificacao/SemaforoIA_V6_antes_extensao.txt.
+
+DIAGNOSTICO SERIAL (V7.1)
+Recarregue SemaforoIA.ino na placa para habilitar as novas mensagens.
+[STATUS]: a cada 2 s mostra fase, tempo decorrido em ms, prioridade valida,
+         pedido pendente e proxima via reservada.
+[EXTENSAO]: uma vez ao iniciar a extensao do verde, com limite total de 14 s.
+[DECISAO]: motivo do fim do verde (limite, pedestre, IA ausente/expirada,
+          equilibrio ou prioridade da outra via).
+[IA]: mudanca/retomada da prioridade e perda de validade. Mensagens iguais
+      renovam a validade, mas nao imprimem uma linha repetida a cada envio.
+[PEDESTRE]: mostra a via que sera atendida depois da travessia.
+
+Com o Python fechado: use o Monitor Serial da IDE a 9600 baud.
+Com a IA funcionando: feche o Monitor Serial da IDE e use:
+python executar_ia.py --porta COM3 --monitor-arduino
+As mensagens recebidas aparecem com o prefixo [ARDUINO] no terminal Python.
+A leitura usa apenas os bytes disponiveis e preserva linhas fragmentadas.
+Nao tente abrir a COM3 simultaneamente na IDE e no Python.
+O config.json e o modelo nao precisam de alteracoes.
